@@ -142,7 +142,7 @@ namespace MyApps
             // 
             // TranEngine
             // 
-            TranEngine.Items.AddRange(new object[] { "字典-中英", "百度", "腾讯", "有道" });
+            TranEngine.Items.AddRange(new object[] { "字典-中英", "百度", "腾讯", "阿里", "有道" });
             TranEngine.Name = "TranEngine";
             TranEngine.Size = new Size(75, 25);
             TranEngine.Text = "字典-中英";

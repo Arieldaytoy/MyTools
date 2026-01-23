@@ -3,11 +3,13 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenapiDemo;
 using System.Data.SQLite;
-using System.Diagnostics;
 using System.Text;
 using TencentCloud.Common;
 using TencentCloud.Tmt.V20180321;
 using TencentCloud.Tmt.V20180321.Models;
+
+using AlibabaCloud.TeaUtil.Models;
+
 using Task = System.Threading.Tasks.Task;
 
 namespace MyApps
@@ -81,7 +83,7 @@ namespace MyApps
             {
                 return await BaiDuTranslateInternal(mergedText, sourceLang, targetLang, false);
             }
-                      
+
 
             /// <summary>
             /// 内部翻译方法
@@ -328,6 +330,220 @@ namespace MyApps
         }
 
         /// <summary>
+        /// 阿里云翻译引擎
+        /// </summary>
+        internal class AlibabaTranslator
+        {
+            private readonly string _accessKeyId;
+            private readonly string _accessKeySecret;
+            private readonly string _regionId;
+
+            /// <summary>
+            /// 阿里云翻译API
+            /// </summary>
+            /// <param name="accessKeyId">阿里云AccessKey ID</param>
+            /// <param name="accessKeySecret">阿里云AccessKey Secret</param>
+            /// <param name="regionId">地域ID，如：cn-hangzhou</param>
+            public AlibabaTranslator(string accessKeyId, string accessKeySecret, string regionId = "cn-hangzhou")
+            {
+                _accessKeyId = accessKeyId;
+                _accessKeySecret = accessKeySecret;
+                _regionId = regionId;
+            }
+
+            /// <summary>
+            /// 阿里云翻译
+            /// </summary>
+            /// <param name="text">翻译内容</param>
+            /// <param name="sourceLang">源语言代码</param>
+            /// <param name="targetLang">目标语言代码</param>
+            /// <returns>翻译结果</returns>
+            public async Task<string?> AliyunTranslate(string text, string sourceLang, string targetLang)
+            {
+                try
+                {
+                    // 创建配置
+                    AlibabaCloud.OpenApiClient.Models.Config config = new()
+                    {
+                        AccessKeyId = _accessKeyId,
+                        AccessKeySecret = _accessKeySecret,
+                        RegionId = _regionId,
+                        Endpoint = "mt.cn-hangzhou.aliyuncs.com"
+                    };
+
+                    // 创建客户端
+                    var client = new AlibabaCloud.SDK.Alimt20190107.Client(config);
+
+                    // 创建请求
+                    var translateRequest = new AlibabaCloud.SDK.Alimt20190107.Models.TranslateGeneralRequest
+                    {
+                        FormatType = "text",  // 文本格式
+                        SourceLanguage = ConvertLanguageCode(sourceLang, true),  // 转换为阿里云语言代码
+                        TargetLanguage = ConvertLanguageCode(targetLang, false), // 转换为阿里云语言代码
+                        SourceText = text,
+                        Scene = "general"  // 通用场景
+                    };
+
+                    // 执行翻译请求
+                    var response = await client.TranslateGeneralAsync(translateRequest);
+
+                    // 检查响应
+                    if (response?.Body?.Data?.Translated != null)
+                    {
+                        return response.Body.Data.Translated;
+                    }
+                    else
+                    {
+                        return "翻译结果为空";
+                    }
+                }
+                //catch (AlibabaCloud.TeaUtil..TeaException.TeaException teaEx)
+                //{
+                //    return $"阿里云翻译失败 (TeaException): {teaEx.Message}";
+                //}
+                catch (Exception ex)
+                {
+                    return $"阿里云翻译失败: {ex.Message}";
+                }
+            }
+
+            /// <summary>
+            /// 将通用语言代码转换为阿里云特定的语言代码
+            /// </summary>
+            /// <param name="commonLangCode">通用语言代码</param>
+            /// <param name="isSource">是否为源语言</param>
+            /// <returns>阿里云语言代码</returns>
+            private string ConvertLanguageCode(string commonLangCode, bool isSource)
+            {
+                // 自动检测
+                if (commonLangCode == "auto")
+                {
+                    return "auto";
+                }
+
+                // 阿里云语言代码映射
+                var languageMap = new Dictionary<string, string>
+        {
+            // 中文相关
+            { "zh", "zh" },         // 简体中文
+            { "cht", "zh-tw" },     // 繁体中文
+            { "yue", "yue" },       // 粤语（阿里云可能不支持，需确认）
+            { "wyw", "zh" },        // 文言文（用简体中文代替）
+            
+            // 主要语言
+            { "en", "en" },         // 英语
+            { "jp", "ja" },         // 日语（阿里云使用ja）
+            { "ja", "ja" },         // 日语
+            { "kor", "ko" },        // 韩语
+            { "ko", "ko" },         // 韩语
+            
+            // 欧洲语言
+            { "fra", "fr" },        // 法语
+            { "fr", "fr" },         // 法语
+            { "spa", "es" },        // 西班牙语
+            { "es", "es" },         // 西班牙语
+            { "de", "de" },         // 德语
+            { "it", "it" },         // 意大利语
+            { "ru", "ru" },         // 俄语
+            { "pt", "pt" },         // 葡萄牙语
+            { "nl", "nl" },         // 荷兰语
+            { "pl", "pl" },         // 波兰语
+            
+            // 其他语言
+            { "th", "th" },         // 泰语
+            { "ara", "ar" },        // 阿拉伯语
+            { "ar", "ar" },         // 阿拉伯语
+            { "el", "el" },         // 希腊语
+            { "hu", "hu" },         // 匈牙利语
+            { "cs", "cs" },         // 捷克语
+            { "sv", "sv" },         // 瑞典语
+            { "da", "da" },         // 丹麦语
+            { "fi", "fi" },         // 芬兰语
+            { "ro", "ro" },         // 罗马尼亚语
+            { "sk", "sk" },         // 斯洛伐克语
+            { "bg", "bg" },         // 保加利亚语
+            { "sl", "sl" },         // 斯洛文尼亚语
+            { "et", "et" },         // 爱沙尼亚语
+            { "lv", "lv" },         // 拉脱维亚语
+            { "lt", "lt" },         // 立陶宛语
+            { "ms", "ms" },         // 马来语
+            { "vi", "vi" },         // 越南语
+            { "id", "id" },         // 印尼语
+            { "hi", "hi" },         // 印地语
+            { "tr", "tr" },         // 土耳其语
+            { "he", "he" },         // 希伯来语
+            { "fa", "fa" }          // 波斯语
+        };
+
+                // 如果找到映射，返回映射值，否则返回原值
+                if (languageMap.TryGetValue(commonLangCode.ToLower(), out var aliCode))
+                {
+                    return aliCode;
+                }
+
+                // 如果没有找到映射，尝试使用前两位字符
+                if (commonLangCode.Length >= 2)
+                {
+                    var shortCode = commonLangCode.Substring(0, 2).ToLower();
+                    if (languageMap.TryGetValue(shortCode, out aliCode))
+                    {
+                        return aliCode;
+                    }
+                }
+
+                // 如果仍然没有找到，返回原值
+                return commonLangCode;
+            }
+
+            /// <summary>
+            /// 测试阿里云API连接
+            /// </summary>
+            /// <returns>测试结果</returns>
+            public async Task<string> TestConnection()
+            {
+                try
+                {
+                    AlibabaCloud.OpenApiClient.Models.Config config = new()
+                    {
+                        AccessKeyId = _accessKeyId,
+                        AccessKeySecret = _accessKeySecret,
+                        RegionId = _regionId,
+                        Endpoint = "mt.cn-hangzhou.aliyuncs.com"
+                    };
+
+                    var client = new AlibabaCloud.SDK.Alimt20190107.Client(config);
+
+                    // 发送一个简单的测试请求
+                    var testRequest = new AlibabaCloud.SDK.Alimt20190107.Models.TranslateGeneralRequest
+                    {
+                        FormatType = "text",
+                        SourceLanguage = "en",
+                        TargetLanguage = "zh",
+                        SourceText = "test",
+                        Scene = "general"
+                    };
+
+                    var response = await client.TranslateGeneralAsync(testRequest);
+
+                    if (response?.StatusCode == 200)
+                    {
+                        return "✅ 阿里云翻译API连接成功";
+                    }
+                    else
+                    {
+                        return $"⚠️ 阿里云翻译API响应异常: {response?.StatusCode}";
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return $"❌ 阿里云翻译API连接失败: {ex.Message}";
+                }
+            }
+        }
+
+
+
+        /// <summary>
         /// 本地SQLite词典翻译引擎
         /// </summary>
         internal class LocalDictionaryTranslator
@@ -504,7 +720,15 @@ namespace MyApps
         {
             // 添加引擎选项
             TranEngine.Items.Clear();
-            TranEngine.Items.AddRange(new object[] { "字典-中英", "百度",  "腾讯", "有道", "讯飞" });
+            TranEngine.Items.AddRange(
+                [
+                    "字典-中英",
+                    "百度",
+                    "阿里",
+                    "腾讯",
+                    "有道",
+                    "讯飞"
+                ]);
 
             // 设置默认值
             if (!string.IsNullOrEmpty(Settings.Default.tranEngine))
@@ -564,7 +788,7 @@ namespace MyApps
         /// <returns>翻译结果</returns>
         public async Task<string> TranslateText(string mergedText, string sourceLang, string targetLang)
         {
-            // ===== 新增逻辑：优先尝试本地词典查询 =====
+            // ===== 优先尝试本地词典查询 =====
             if (Settings.Default.tranEngine == "字典-中英")
             {
                 var localTranslator = new LocalDictionaryTranslator();
@@ -572,11 +796,21 @@ namespace MyApps
                 if (localResult != null) return $"📚 本地词典释义：\n{localResult}";
                 else return "[本地词典未收录该词]"; // 暂时不调用API
             }
-            // ===== 原有逻辑保持不变 =====
+            // ===== API查询 =====
             else if (Settings.Default.tranEngine == "百度")
             {
                 var bdtranslator = new BaiduTranslator(api_Id, api_Key);
                 string? result = await bdtranslator.BaiDuTranslate(mergedText, sourceLang, targetLang);
+                return result ?? "";
+            }
+            else if (Settings.Default.tranEngine == "阿里")
+            {
+                // 阿里云需要三个参数：AccessKeyId, AccessKeySecret, RegionId                
+                // - api_Id 存储 AccessKeyId
+                // - api_Key 存储 AccessKeySecret
+                // - app_Id 存储 RegionId（如 cn-hangzhou）
+                var aliyunTranslator = new AlibabaTranslator(api_Id, api_Key, app_Id);
+                string? result = await aliyunTranslator.AliyunTranslate(mergedText, sourceLang, targetLang);
                 return result ?? "";
             }
             else if (Settings.Default.tranEngine == "腾讯")
@@ -625,7 +859,8 @@ namespace MyApps
             // 从Settings加载配置
             var config = selectedEngine switch
             {
-                "百度" => MapConfig("bd"),                
+                "百度" => MapConfig("bd"),
+                "阿里" => MapConfig("ali"),
                 "腾讯" => MapConfig("tx"),
                 "讯飞" => MapConfig("xf"),
                 "有道" => MapConfig("yd"),
@@ -660,7 +895,8 @@ namespace MyApps
         {
             var engineMap = new Dictionary<string, string>
             {
-                ["百度"] = "bd",                
+                ["百度"] = "bd",
+                ["阿里"] = "ali",
                 ["腾讯"] = "tx",
                 ["有道"] = "yd",
                 ["讯飞"] = "xf"
@@ -669,9 +905,9 @@ namespace MyApps
             if (!engineMap.TryGetValue(TranEngine.Text, out var prefix)) return;
 
             // 统一保存到Settings
-            Settings.Default[$"{prefix}_AppID"] = API_AppID.Text;      // 第一个ID
-            Settings.Default[$"{prefix}_APIID"] = API_SecretID.Text;   // 第二个ID/Key
-            Settings.Default[$"{prefix}_APIKey"] = API_SecretKey.Text; // 密钥
+            Settings.Default[$"{prefix}_AppID"] = API_AppID.Text;
+            Settings.Default[$"{prefix}_APIID"] = API_SecretID.Text;
+            Settings.Default[$"{prefix}_APIKey"] = API_SecretKey.Text;
 
             Settings.Default.Save();
 
@@ -690,43 +926,68 @@ namespace MyApps
 
         private async void toolStripLabel1_Click(object sender, EventArgs e)
         {
-            // 统一使用：api_Id = 百度API Key (AK)，api_Key = 百度Secret Key (SK)
-            string ak = api_Id;  // 百度API Key (AK)
-            string sk = api_Key; // 百度Secret Key (SK)
-
-            // 如果内存变量为空，尝试从界面读取
-            if (string.IsNullOrEmpty(ak) || string.IsNullOrEmpty(sk))
+            if (Settings.Default.tranEngine=="百度")
             {
-                ak = API_SecretID.Text;
-                sk = API_SecretKey.Text;
-            }
+                // 统一使用：api_Id = 百度API Key (AK)，api_Key = 百度Secret Key (SK)
+                string ak = api_Id;  // 百度API Key (AK)
+                string sk = api_Key; // 百度Secret Key (SK)
 
-            if (string.IsNullOrEmpty(ak) || string.IsNullOrEmpty(sk))
-            {
-                MessageBox.Show("请先填写百度API配置", "错误");
-                return;
-            }
-
-            string url = $"https://aip.baidubce.com/oauth/2.0/token?grant_type=client_credentials&client_id={ak}&client_secret={sk}";
-
-            using HttpClient client = new HttpClient();
-            try
-            {
-                var response = await client.GetAsync(url);
-                var result = await response.Content.ReadAsStringAsync();
-
-                if (response.IsSuccessStatusCode)
+                // 如果内存变量为空，尝试从界面读取
+                if (string.IsNullOrEmpty(ak) || string.IsNullOrEmpty(sk))
                 {
-                    MessageBox.Show($"✅ 成功获取Token!\n状态码: {(int)response.StatusCode}", "测试通过");
+                    ak = API_SecretID.Text;
+                    sk = API_SecretKey.Text;
                 }
-                else
+
+                if (string.IsNullOrEmpty(ak) || string.IsNullOrEmpty(sk))
                 {
-                    MessageBox.Show($"❌ 失败: {(int)response.StatusCode}\n{result}", "测试失败");
+                    MessageBox.Show("请先填写百度API配置", "错误");
+                    return;
+                }
+
+                string url = $"https://aip.baidubce.com/oauth/2.0/token?grant_type=client_credentials&client_id={ak}&client_secret={sk}";
+
+                using HttpClient client = new();
+                try
+                {
+                    var response = await client.GetAsync(url);
+                    var result = await response.Content.ReadAsStringAsync();
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        MessageBox.Show($"✅ 成功获取Token!\n状态码: {(int)response.StatusCode}", "测试通过");
+                    }
+                    else
+                    {
+                        MessageBox.Show($"❌ 失败: {(int)response.StatusCode}\n{result}", "测试失败");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"❌ 异常: {ex.Message}", "测试错误");
                 }
             }
-            catch (Exception ex)
+            else if (Settings.Default.tranEngine=="阿里")
             {
-                MessageBox.Show($"❌ 异常: {ex.Message}", "测试错误");
+                // 获取配置
+                string accessKeyId = API_SecretID.Text;       // AccessKey ID
+                string accessKeySecret = API_SecretKey.Text;  // AccessKey Secret
+                string regionId = API_AppID.Text;            // Region ID（如 cn-hangzhou）
+
+                if (string.IsNullOrEmpty(accessKeyId) || string.IsNullOrEmpty(accessKeySecret))
+                {
+                    MessageBox.Show("请先填写阿里云AccessKey配置", "错误");
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(regionId))
+                {
+                    regionId = "cn-hangzhou"; // 默认地域
+                }
+
+                var aliyunTranslator = new AlibabaTranslator(accessKeyId, accessKeySecret, regionId);
+                var result = await aliyunTranslator.TestConnection();
+                MessageBox.Show(result, "阿里云API测试");
             }
         }
     }

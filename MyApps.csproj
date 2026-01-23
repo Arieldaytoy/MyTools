@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AlibabaCloud.SDK.Alimt20190107" Version="1.0.0" />
     <PackageReference Include="BergamotTranslatorSharp" Version="0.3.4" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="OpenCvSharp4.Extensions" Version="4.11.0.20250507" />
